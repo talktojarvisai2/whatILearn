@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fast Math</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body data-common-path="../Common">
+    <a href="../index.html" class="home-btn" aria-label="Go to home page">Home</a>
+
+    <div id="sidebar" class="sidebar closed">
+        <button id="close-sidebar" class="sidebar-close" aria-label="Close menu">&times;</button>
+        <div class="sidebar-title">Menu</div>
+        <div class="level-selector">
+            <label for="level-select">Level:</label>
+            <select id="level-select" class="level-select">
+                <option value="1" selected>Level 1</option>
+            </select>
+        </div>
+        <button class="sidebar-tab active">Fast Math</button>
+    </div>
+
+    <button id="open-sidebar" class="sidebar-toggle" aria-label="Open menu">&#9776;</button>
+
+    <main class="game-container">
+        <div id="level-display" class="level-display">Level 1</div>
+        <div id="status" class="status">Watch three numbers, then add them.</div>
+        <div id="number-display" class="number-display" aria-live="polite"></div>
+        <div id="tries-left" class="tries-left"></div>
+        <div id="feedback" class="feedback"></div>
+
+        <div id="input-section" class="input-section hidden">
+            <input type="number" id="answer-input" class="answer-input" placeholder="Sum" min="0">
+            <button id="submit-btn" class="submit-btn">Submit</button>
+        </div>
+
+        <button id="start-btn" class="start-btn">Start</button>
+        <button id="again-btn" class="again-btn hidden">Play again</button>
+    </main>
+
+    <script src="app.js"></script>
+    <script src="../Common/random-background.js"></script>
+</body>
+</html>
