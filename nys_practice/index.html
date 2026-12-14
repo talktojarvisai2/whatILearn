@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>NYS Practice | Grade 3 Math</title>
+    <link rel="stylesheet" href="styles.css">
+    <script defer src="app.js"></script>
+</head>
+<body>
+    <header>
+        <strong>NYS Practice</strong>
+        <span>Grade 3 | Math | Sampler 1</span>
+        <button id="directions">Directions</button>
+        <a href="../index.html">Home</a>
+    </header>
+    <nav aria-label="Questions">
+        <button id="review">Review</button>
+        <h1 id="number" aria-live="polite"></h1>
+        <div class="arrows">
+            <button id="previous" aria-label="Previous question"></button>
+            <button id="next" aria-label="Next question"></button>
+        </div>
+    </nav>
+    <main>
+        <p id="prompt"></p>
+        <div id="choices" role="radiogroup" aria-labelledby="prompt"></div>
+    </main>
+    <dialog id="instructions" aria-labelledby="directions-title">
+        <h2 id="directions-title">Directions</h2>
+        <p>Choose one answer for each question. Use the arrows to move between questions. Select a different answer to change your choice.</p>
+        <p>Use Review to see your answers or jump to a question. Your answers stay here until you reload or leave the page.</p>
+        <form method="dialog"><button>Close</button></form>
+    </dialog>
+    <dialog id="summary" aria-labelledby="review-title">
+        <h2 id="review-title">Review answers</h2>
+        <div id="questions"></div>
+        <form method="dialog"><button>Close</button></form>
+    </dialog>
+</body>
+</html>

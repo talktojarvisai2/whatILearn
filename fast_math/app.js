@@ -1,8 +1,14 @@
 const DISPLAY_MS = 2000;
 const GAP_MS = 400;
 const MAX_TRIES = 3;
-const NUMBER_COUNT = 3;
+const LEVELS = {
+    1: { count: 3, min: 1, max: 10 },
+    2: { count: 4, min: 1, max: 9 },
+    3: { count: 4, min: 0, max: 25 },
+    4: { count: 4, min: -10, max: 20, requirePositiveSum: true }
+};
 
+const levelSelect = document.getElementById("level-select");
 const levelDisplay = document.getElementById("level-display");
 const statusDiv = document.getElementById("status");
 const numberDisplay = document.getElementById("number-display");
@@ -22,8 +28,14 @@ let triesLeft = MAX_TRIES;
 let roundActive = false;
 let showingNumbers = false;
 
-function randomNumber() {
-    return Math.floor(Math.random() * 10) + 1;
+function selectLevel() {
+    const level = levelSelect.value;
+    numbers = [];
+    roundActive = false;
+    showingNumbers = false;
+    resetRoundView();
+    levelDisplay.textContent = `Level ${level}`;
+    statusDiv.textContent = `Watch ${LEVELS[level].count} numbers, then add them.`;
 }
 
 function wait(ms) {
@@ -48,25 +60,27 @@ function resetRoundView() {
     startBtn.disabled = false;
 }
 
-async function showNumbers() {
+async function showNumbers(roundNumbers) {
     showingNumbers = true;
     startBtn.classList.add("hidden");
     inputSection.classList.add("hidden");
     againBtn.classList.add("hidden");
     feedbackDiv.textContent = "";
 
-    for (let index = 0; index < numbers.length; index++) {
-        statusDiv.textContent = `Number ${index + 1} of ${NUMBER_COUNT}`;
-        numberDisplay.textContent = String(numbers[index]);
+    for (let index = 0; index < roundNumbers.length; index++) {
+        if (roundNumbers !== numbers) return;
+        statusDiv.textContent = `Number ${index + 1} of ${roundNumbers.length}`;
+        numberDisplay.textContent = String(roundNumbers[index]);
         await wait(DISPLAY_MS);
+        if (roundNumbers !== numbers) return;
         numberDisplay.textContent = "";
-        if (index < numbers.length - 1) {
+        if (index < roundNumbers.length - 1) {
             await wait(GAP_MS);
         }
     }
 
     showingNumbers = false;
-    statusDiv.textContent = "What is the sum of the three numbers?";
+    statusDiv.textContent = `What is the sum of the ${roundNumbers.length} numbers?`;
     triesLeft = MAX_TRIES;
     triesLeftDiv.textContent = `Tries left: ${triesLeft}`;
     inputSection.classList.remove("hidden");
@@ -80,13 +94,14 @@ function startRound() {
         return;
     }
 
-    numbers = [randomNumber(), randomNumber(), randomNumber()];
+    const { count, min, max, requirePositiveSum } = LEVELS[levelSelect.value];
+    do {
+        numbers = Array.from({ length: count }, () => min + Math.floor(Math.random() * (max - min + 1)));
+    } while (requirePositiveSum && expectedSum() <= 0);
     roundActive = true;
     triesLeft = MAX_TRIES;
-    levelDisplay.textContent = "Level 1";
     resetRoundView();
-    startBtn.classList.add("hidden");
-    showNumbers();
+    showNumbers(numbers);
 }
 
 function finishRound(message, color) {
@@ -152,5 +167,5 @@ closeSidebarBtn.onclick = () => {
     sidebar.classList.add("closed");
 };
 
-resetRoundView();
-statusDiv.textContent = "Watch three numbers, then add them.";
+levelSelect.onchange = selectLevel;
+selectLevel();
