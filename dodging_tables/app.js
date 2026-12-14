@@ -16,7 +16,8 @@ const carsonTableWrapper = document.getElementById('carson-table-wrapper');
 let questions = [];
 let currentQuestion = 0;
 let score = 0;
-let baseNumber = null;
+let tableRange = { min: 1, max: 12 };
+let advanceTimer;
 let carsonAnimationTimeouts = [];
 
 openSidebarBtn.onclick = () => {
@@ -34,6 +35,7 @@ function getRandomInt(min, max) {
 }
 
 function generateQuestion() {
+    const baseNumber = getRandomInt(tableRange.min, tableRange.max);
     const multiplier = getRandomInt(1, 12);
     const correct = baseNumber * multiplier;
 
@@ -54,6 +56,7 @@ function generateQuestion() {
     }
 
     return {
+        baseNumber,
         multiplier,
         correct,
         options: optionsArr
@@ -67,11 +70,17 @@ function generateQuestions() {
     }
 }
 
+function firstHintColumn() {
+    return tableRange.min === tableRange.max ? 1 : tableRange.min;
+}
+
 function buildCarsonTable() {
     if (!carsonTableWrapper || carsonTableWrapper.firstChild) {
         return;
     }
 
+    const firstColumn = firstHintColumn();
+    const lastColumn = tableRange.min === tableRange.max ? 12 : tableRange.max;
     const table = document.createElement('table');
     table.className = 'carson-table';
 
@@ -82,7 +91,7 @@ function buildCarsonTable() {
     cornerTh.className = 'corner';
     headRow.appendChild(cornerTh);
 
-    for (let i = 1; i <= 12; i++) {
+    for (let i = firstColumn; i <= lastColumn; i++) {
         const th = document.createElement('th');
         th.textContent = i;
         th.dataset.colHeader = String(i);
@@ -101,7 +110,7 @@ function buildCarsonTable() {
         rowHeader.dataset.rowHeader = String(row);
         tr.appendChild(rowHeader);
 
-        for (let col = 1; col <= 12; col++) {
+        for (let col = firstColumn; col <= lastColumn; col++) {
             const td = document.createElement('td');
             td.textContent = row * col;
             td.dataset.row = String(row);
@@ -134,14 +143,14 @@ function clearCarsonHighlights() {
 }
 
 function highlightCarsonForCurrentQuestion() {
-    if (!carsonTableWrapper || !questions.length || baseNumber == null) return;
+    if (!carsonTableWrapper || !questions.length) return;
 
     const q = questions[currentQuestion];
     if (!q) return;
 
     clearCarsonHighlights();
 
-    const colFactor = baseNumber;
+    const colFactor = q.baseNumber;
     const rowFactor = q.multiplier;
     const table = carsonTableWrapper.querySelector('.carson-table');
     if (!table) return;
@@ -159,7 +168,7 @@ function highlightCarsonForCurrentQuestion() {
     const horizontalCells = [];
     const rowHeader = carsonTableWrapper.querySelector(`th[data-row-header="${rowFactor}"]`);
     if (rowHeader) horizontalCells.push(rowHeader);
-    for (let c = 1; c <= colFactor; c++) {
+    for (let c = firstHintColumn(); c <= colFactor; c++) {
         const cell = carsonTableWrapper.querySelector(
             `td[data-row="${rowFactor}"][data-col="${c}"]`
         );
@@ -206,7 +215,7 @@ function showQuestion() {
 
     const total = questions.length;
     if (total === 0) {
-        feedbackDiv.textContent = 'Choose a number in the sidebar and press "Start Practice" to begin.';
+        feedbackDiv.textContent = 'Open the menu to choose Arcade Mode or practice one table.';
         scoreDiv.textContent = '';
         questionNumberDiv.textContent = '';
         questionDiv.textContent = '';
@@ -219,7 +228,7 @@ function showQuestion() {
     const q = questions[currentQuestion];
     feedbackDiv.textContent = '';
     questionNumberDiv.textContent = `Question ${currentQuestion + 1} of ${total}`;
-    questionDiv.textContent = `${baseNumber} × ${q.multiplier} = ?`;
+    questionDiv.textContent = `${q.baseNumber} × ${q.multiplier} = ?`;
     scoreDiv.textContent = `Score: ${score} / ${total}`;
 
     optionsDiv.innerHTML = '';
@@ -237,10 +246,11 @@ function showQuestion() {
 
 function selectAnswer(selected) {
     const q = questions[currentQuestion];
+    const isArcade = tableRange.min !== tableRange.max;
     Array.from(document.getElementsByClassName('option-btn')).forEach(b => b.disabled = true);
 
     if (selected === q.correct) {
-        feedbackDiv.textContent = '✅ Correct!';
+        feedbackDiv.textContent = isArcade ? 'Correct' : '✅ Correct!';
         feedbackDiv.style.color = '#00b894';
         score++;
     } else {
@@ -251,7 +261,11 @@ function selectAnswer(selected) {
     scoreDiv.textContent = `Score: ${score} / ${questions.length}`;
 
     if (currentQuestion < questions.length - 1) {
-        nextBtn.style.display = 'inline-block';
+        if (isArcade && selected === q.correct) {
+            advanceTimer = setTimeout(nextQuestion, 500);
+        } else {
+            nextBtn.style.display = 'inline-block';
+        }
         restartBtn.style.display = 'none';
     } else {
         nextBtn.style.display = 'none';
@@ -259,20 +273,16 @@ function selectAnswer(selected) {
     }
 }
 
-nextBtn.onclick = () => {
+function nextQuestion() {
     currentQuestion++;
     showQuestion();
-};
+}
 
-restartBtn.onclick = () => {
-    startPractice();
-};
+nextBtn.onclick = nextQuestion;
 
-startBtn.onclick = () => {
-    startPractice();
-    sidebar.classList.remove('open');
-    sidebar.classList.add('closed');
-};
+restartBtn.onclick = () => startRound(tableRange);
+document.getElementById('arcade-low').onclick = () => startRound({ min: 1, max: 10 });
+document.getElementById('arcade-high').onclick = () => startRound({ min: 11, max: 20 });
 
 if (hintBtn && carsonTableWrapper) {
     hintBtn.onclick = () => {
@@ -287,7 +297,7 @@ if (hintBtn && carsonTableWrapper) {
     };
 }
 
-function startPractice() {
+startBtn.onclick = () => {
     const value = parseInt(baseNumberInput.value, 10);
     if (isNaN(value) || value < 1 || value > 12) {
         feedbackDiv.textContent = 'Please choose a number between 1 and 12.';
@@ -295,13 +305,20 @@ function startPractice() {
         return;
     }
 
-    baseNumber = value;
+    startRound({ min: value, max: value });
+};
+
+function startRound(range) {
+    clearTimeout(advanceTimer);
+    tableRange = range;
+    sidebar.classList.remove('open');
+    sidebar.classList.add('closed');
+    carsonTableWrapper.replaceChildren();
     score = 0;
     currentQuestion = 0;
     generateQuestions();
     showQuestion();
 }
 
-// Initial message
-feedbackDiv.textContent = 'Open the menu, choose a number (1–12), and press "Start Practice" to begin.';
+showQuestion();
 feedbackDiv.style.color = '#2d3436';

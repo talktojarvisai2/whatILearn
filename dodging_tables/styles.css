@@ -140,7 +140,9 @@ body {
     z-index: 2000;
     display: flex;
     flex-direction: column;
-    padding-top: 32px;
+    padding-top: 80px;
+    box-sizing: border-box;
+    overflow-y: auto;
     transform: translateX(-100%);
     transition: transform 0.3s cubic-bezier(.68,-0.55,.27,1.55);
 }
@@ -158,6 +160,34 @@ body {
     font-weight: bold;
     margin-bottom: 32px;
     text-align: center;
+}
+
+.arcade {
+    border: 0;
+    margin: 0 16px 24px;
+    padding: 0;
+}
+
+.arcade legend {
+    font-weight: bold;
+    padding: 0;
+}
+
+.arcade button {
+    width: 100%;
+    margin-top: 8px;
+    padding: 12px 6px;
+    border: none;
+    border-radius: 8px;
+    background: #81ecec;
+    color: #203438;
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.arcade button:hover {
+    background: #b2ffff;
 }
 
 .difficulty-selector {
