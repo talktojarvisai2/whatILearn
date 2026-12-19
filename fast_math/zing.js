@@ -42,11 +42,24 @@ form.onsubmit = event => {
     const code = el("code").value.trim().toUpperCase();
     if (!name) return fail("Enter your name.");
     if (type === "join" && !/^[A-Z0-9]{6}$/.test(code)) return fail("Enter a six-character room code.");
-    const unavailable = "Zing needs a live connection. Open Fast Math from the Zing server and try again.";
-    if (!location.host) return fail(unavailable);
+    const configured = document.querySelector('meta[name="zing-server"]').content.trim();
+    if (!configured && location.hostname.endsWith(".github.io")) {
+        return fail("Multiplayer hasn’t been set up on this site yet. You can still play solo in Fast Math.");
+    }
+    if (!configured && !location.host) return fail("Open Zing from the game server to play online.");
+    const unavailable = "Couldn’t connect to the game server. It may be starting up. Try again in a minute.";
+    const protocol = location.protocol === "https:" ? "wss://" : "ws://";
+    const endpoint = configured || protocol + location.host + "/zing";
+    if (configured && !configured.startsWith("wss://")) {
+        return fail("The multiplayer server address must start with wss://.");
+    }
     for (const button of form.querySelectorAll("button")) button.disabled = true;
     el("error").textContent = "Connecting…";
-    socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/zing");
+    try {
+        socket = new WebSocket(endpoint);
+    } catch {
+        return fail("Invalid multiplayer server address. Check the zing-server setting.");
+    }
     socket.onclose = () => { if (!finished) fail(unavailable); };
 
     // Estimate the server clock from the least delayed of five round trips.
