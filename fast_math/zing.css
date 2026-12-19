@@ -49,7 +49,7 @@ button, .button { cursor: pointer; color: white; background: #5431bb; border-col
 button:enabled:hover, .button:hover { filter: brightness(1.13); }
 button:disabled { cursor: default; opacity: .55; }
 .row, .divider { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
-.row > :first-child:is(input, select) { width: 75%; }
+.row > input:first-child { width: 75%; }
 .divider { margin: 20px 0; font-size: .95rem; }
 .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: #ddd8ee; }
 #join { background: #00796e; }
@@ -74,7 +74,6 @@ li { padding: 12px; margin: 6px 0; background: #f3f1ff; border-radius: 10px; }
 #answers button:nth-child(4) { background: #00796e; }
 #answers .selected { outline: 3px solid #211946; outline-offset: 2px; opacity: 1; }
 
-#new-game { display: inline-block; margin-top: 18px; }
 #lobby > p:first-child { margin: 0; }
 #scan { margin: 0 0 14px; color: #625e78; }
 #qr { display: block; width: min(200px, 100%); margin: auto; image-rendering: pixelated; }
@@ -83,5 +82,8 @@ li { padding: 12px; margin: 6px 0; background: #f3f1ff; border-radius: 10px; }
 #copy { color: #5431bb; background: #f3f1ff; }
 #invite-url { margin: 8px 0; }
 #invite-status { color: #00796e; }
-#players { font-size: 1.2rem; margin-bottom: 8px; }
+#level { margin-top: 6px; font-size: 1rem; }
+#level-description, #room-description { margin: 6px 0 14px; font-size: 1rem; }
+#level-description { text-align: left; }
+#room-level, #players { font-size: 1.2rem; margin-bottom: 6px; }
 #roster { margin-top: 0; }

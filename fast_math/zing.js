@@ -4,14 +4,12 @@ let socket, name, offset, question, selected, frame, finished;
 const now = () => performance.now() + offset;
 const send = data => socket.send(JSON.stringify(data));
 
-const invitedRoom = new URLSearchParams(location.search).get("room");
-if (/^[a-z0-9]{6}$/i.test(invitedRoom || "")) {
-    el("code").value = invitedRoom.toUpperCase();
-    el("title").textContent = "Join a Zing game";
-    el("create-options").hidden = el("divider").hidden = true;
-    el("new-game").hidden = false;
-    el("name").focus();
+const levelSelect = el("level");
+function describeLevel() {
+    el("level-description").textContent = levelSelect.selectedOptions[0].dataset.description;
 }
+levelSelect.addEventListener("change", describeLevel);
+describeLevel();
 
 function showInvite(code) {
     const link = new URL(location.pathname, location.origin);
@@ -47,7 +45,7 @@ el("share").onclick = async () => {
     try {
         await navigator.share({
             title: "Fast Math · Zing",
-            text: "Join my Zing game with code " + el("room").textContent,
+            text: "Tap to join my Zing game! Room " + el("room").textContent,
             url: el("invite-url").value
         });
     } catch (error) {
@@ -71,6 +69,8 @@ function list(id, rows) {
 
 function fail(reason) {
     show("setup");
+    form.hidden = false;
+    el("title").textContent = "Race to the sum";
     el("error").textContent = reason;
     for (const button of form.querySelectorAll("button")) button.disabled = false;
     if (socket) {
@@ -148,7 +148,10 @@ function receive(data) {
             el("room").textContent = data.code;
             el("invite").hidden = !host;
             if (host) showInvite(data.code);
-            el("players").textContent = "Level " + data.level + " · Players (" + data.names.length + ")";
+            const level = levelSelect.querySelector(`option[value="${data.level}"]`);
+            el("room-level").textContent = level.textContent;
+            el("room-description").textContent = level.dataset.description;
+            el("players").textContent = "Players (" + data.names.length + ")";
             list("roster", data.names.map((n, i) => n + (i ? "" : " · Host") + (n === name ? " (you)" : "")));
             el("start").hidden = !host;
             el("start").disabled = data.names.length < 2;
@@ -230,4 +233,15 @@ function render() {
     if (el("prompt").textContent !== prompt) el("prompt").textContent = prompt;
     if (el("number").textContent !== String(value)) el("number").textContent = value;
     if (remaining) frame = requestAnimationFrame(render);
+}
+
+
+// Join only after all form and socket handlers are ready.
+const invitedRoom = new URLSearchParams(location.search).get("room");
+if (/^[a-z0-9]{6}$/i.test(invitedRoom || "")) {
+    el("code").value = invitedRoom.toUpperCase();
+    el("name").value = "Guest " + (10000 + Math.floor(Math.random() * 90000));
+    el("title").textContent = "Joining room " + el("code").value;
+    form.hidden = true;
+    form.requestSubmit(el("join"));
 }

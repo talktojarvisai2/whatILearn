@@ -16,11 +16,15 @@
         <p>2+ players · 7 questions · 35 seconds each</p>
         <form>
             <label>Your name<input id="name" maxlength="18" required placeholder="Nickname" autocomplete="off"></label>
-            <div id="create-options" class="row">
-                <select id="level" aria-label="Level">
-                    <option value="1">Level 1</option><option value="2">Level 2</option>
-                    <option value="3">Level 3</option><option value="4">Level 4</option>
+            <div id="create-options">
+                <label for="level">Choose a level</label>
+                <select id="level" aria-describedby="level-description">
+                    <option value="1" data-description="Add 3 numbers from 1 to 10.">Level 1 · Add Simple 3</option>
+                    <option value="2" data-description="Add 4 numbers from 1 to 9.">Level 2 · Add simple 4</option>
+                    <option value="3" data-description="Add 4 numbers from 0 to 25.">Level 3 · Add big 4</option>
+                    <option value="4" data-description="Add 4 numbers from −10 to 20. The sum is always positive.">Level 4 · Watch for negatives</option>
                 </select>
+                <p id="level-description" aria-live="polite"></p>
                 <button value="create">Create game</button>
             </div>
             <div id="divider" class="divider">or join a friend</div>
@@ -29,7 +33,6 @@
                 <button id="join" value="join">Join game</button>
             </div>
         </form>
-        <a id="new-game" href="zing.html" hidden>Create a different game</a>
         <p id="error" role="alert"></p>
     </section>
     <section id="lobby" hidden>
@@ -47,6 +50,8 @@
             <input id="invite-url" aria-label="Room link" readonly hidden>
             <small id="invite-status" role="status"></small>
         </div>
+        <h2 id="room-level"></h2>
+        <p id="room-description"></p>
         <h2 id="players"></h2>
         <ul id="roster"></ul>
         <button id="start">Start round</button>

@@ -11,7 +11,7 @@ HOST=0.0.0.0 fast_math/.venv/bin/python fast_math/server.py
 On a trusted Wi-Fi network, open `http://localhost:8080/fast_math/` on the host and `http://<host-LAN-IP>:8080/fast_math/` on the other devices. Leave out `HOST=0.0.0.0` to limit access to this computer. Set `PORT` to change the port. Stop with Ctrl+C.
 
 1. Open Zing multiplayer, enter a nickname, choose a level and create a game.
-2. Use **Copy link** or **Share invite** where supported, or let friends scan the QR code. The link fills in the room code. Guests enter a nickname and select **Join game**. They can also type the six-character code manually.
+2. Use **Copy link** or **Share invite** where supported, or let friends scan the QR code. Opening the link automatically joins the lobby with a generated guest name. To choose a nickname, open Zing without the invite and enter the six-character code manually.
 3. The host starts when everyone has joined. Keep the game in the foreground. Leaving during play ends the round for everyone.
 
 Invites work while the room is waiting for players. The QR code is generated locally using the bundled qrcode-generator library. For local play across devices, the host must open the game using the LAN address because a link containing localhost only works on the same device.
