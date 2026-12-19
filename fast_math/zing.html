@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Zing · Fast Math</title>
+    <link rel="stylesheet" href="zing.css">
+</head>
+<body>
+<main>
+    <header><a href="./index.html">‹ Fast Math</a><strong>⚡ Zing</strong><a id="leave" href="zing.html" hidden>Leave</a></header>
+    <section id="setup">
+        <h1>Race to the sum</h1>
+        <p>2+ players · 7 questions · 35 seconds each</p>
+        <form>
+            <label>Your name<input id="name" maxlength="18" required placeholder="Nickname" autocomplete="off"></label>
+            <div class="row">
+                <select id="level" aria-label="Level">
+                    <option value="1">Level 1</option><option value="2">Level 2</option>
+                    <option value="3">Level 3</option><option value="4">Level 4</option>
+                </select>
+                <button value="create">Create game</button>
+            </div>
+            <div class="divider">or join a friend</div>
+            <div class="row">
+                <input id="code" aria-label="Room code" maxlength="6" placeholder="CODE" autocomplete="off">
+                <button id="join" value="join">Join game</button>
+            </div>
+        </form>
+        <p id="error" role="alert"></p>
+    </section>
+    <section id="lobby" hidden>
+        <p>Share your room code</p>
+        <h1 id="room"></h1>
+        <h2 id="players"></h2>
+        <ul id="roster"></ul>
+        <button id="start">Start round</button>
+        <p id="waiting" role="status"></p>
+    </section>
+    <section id="game" hidden>
+        <div class="row"><b id="progress"></b><b id="clock"></b></div>
+        <div class="track"><div id="bar"></div></div>
+        <h2 id="prompt"></h2>
+        <div id="number" aria-live="polite"></div>
+        <div id="answers" hidden></div>
+        <p id="locked" role="status"></p>
+    </section>
+    <section id="results" hidden>
+        <h1 id="outcome"></h1>
+        <p id="summary"></p>
+        <ol id="scores"></ol>
+        <a class="button" href="zing.html">Play again</a>
+    </section>
+    <footer>Most correct answers wins. Ties go to the shortest total time on correct answers.</footer>
+</main>
+<script src="zing.js"></script>
+</body>
+</html>

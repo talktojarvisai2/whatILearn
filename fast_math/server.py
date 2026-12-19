@@ -1,0 +1,192 @@
+"""Serve What I Learn and coordinate Fast Math Zing rooms in one process."""
+import asyncio
+from pathlib import Path
+import os
+import random
+import secrets
+import time
+
+from aiohttp import web, WSMsgType
+
+ROOT = Path(__file__).resolve().parent.parent
+LEVELS = {1: (3, 1, 10), 2: (4, 1, 9), 3: (4, 0, 25), 4: (4, -10, 20)}
+QUESTIONS = 7
+COUNTDOWN = 3000
+DISPLAY, GAP, LEAD, LIMIT, REVIEW = 2000, 400, 800, 35000, 3000
+rooms = {}
+
+
+def now():
+    return time.monotonic_ns() // 1_000_000
+
+
+async def until(when):
+    while (delay := when - now()) > 0:
+        await asyncio.sleep(delay / 1000)
+
+
+def question(level):
+    count, low, high = LEVELS[level]
+    while True:
+        numbers = [random.randint(low, high) for _ in range(count)]
+        total = sum(numbers)
+        if level != 4 or total > 0:
+            break
+    nearby = [x for x in range(max(1 if level == 4 else low * count, total - 6),
+                                min(high * count, total + 6) + 1) if x != total]
+    choices = [total, *random.sample(nearby, 3)]
+    random.shuffle(choices)
+    return numbers, choices
+
+
+class Room:
+    def __init__(self, level):
+        self.level = level
+        self.players = {}
+        self.task = None
+        self.index = 0
+        self.answers = {}
+        self.done = asyncio.Event()
+        self.opens = self.deadline = 0
+        while True:
+            self.code = ''.join(secrets.choice('ABCDEFGHJKLMNPQRSTUVWXYZ23456789') for _ in range(6))
+            if self.code not in rooms:
+                rooms[self.code] = self
+                break
+
+    async def broadcast(self, kind, **fields):
+        data = dict(type=kind, **fields)
+        await asyncio.gather(*(ws.send_json(data) for ws in self.players), return_exceptions=True)
+
+    async def lobby(self):
+        await self.broadcast('lobby', code=self.code, level=self.level,
+                             names=[p['name'] for p in self.players.values()])
+
+    def answer(self, ws, message):
+        received = now()
+        choice = message.get('choice')
+        if (self.opens <= received < self.deadline and ws not in self.answers
+                and message.get('index') == self.index and type(choice) is int and 0 <= choice < 4):
+            self.answers[ws] = (choice, received - self.opens)
+            if len(self.answers) == len(self.players):
+                self.done.set()
+
+    def standings(self):
+        return sorted(self.players.values(), key=lambda p: (-p['score'], p['ms']))
+
+    async def play(self):
+        try:
+            for index in range(1, QUESTIONS + 1):
+                numbers, choices = question(self.level)
+                self.index = index
+                self.answers.clear()
+                self.done.clear()
+                start = now() + COUNTDOWN
+                self.opens = start + len(numbers) * (DISPLAY + GAP) - GAP
+                self.deadline = start + LIMIT
+                await self.broadcast('question', index=index, start=start, deadline=self.deadline,
+                                     count=len(numbers), display=DISPLAY, gap=GAP)
+                # Send only the upcoming item, with enough lead time to schedule a common reveal.
+                for i, value in enumerate(numbers):
+                    await until(start + i * (DISPLAY + GAP) - LEAD)
+                    await self.broadcast('number', position=i, value=value)
+                await until(self.opens - LEAD)
+                await self.broadcast('choices', values=choices)
+                try:
+                    await asyncio.wait_for(self.done.wait(), max(0, self.deadline - now()) / 1000)
+                except asyncio.TimeoutError:
+                    pass
+                self.deadline = 0
+                correct = choices.index(sum(numbers))
+                for ws, (choice, elapsed) in self.answers.items():
+                    if choice == correct:
+                        self.players[ws]['score'] += 1
+                        self.players[ws]['ms'] += elapsed
+                standings = self.standings()
+                await self.broadcast('review', total=sum(numbers), correct=correct, standings=standings)
+                await asyncio.sleep(REVIEW / 1000)
+            await self.broadcast('finish', standings=standings)
+        finally:
+            rooms.pop(self.code, None)
+
+    async def leave(self, ws):
+        del self.players[ws]
+        if not self.players and rooms.get(self.code) is self:
+            rooms.pop(self.code)
+        if self.task:
+            if not self.task.done():
+                self.task.cancel()
+                await self.broadcast('aborted', reason='A player left. Start a new round to play again.')
+        elif self.players:
+            await self.lobby()
+
+
+async def socket(request):
+    ws = web.WebSocketResponse(heartbeat=15, max_msg_size=2048)
+    await ws.prepare(request)
+    room = None
+    try:
+        async for msg in ws:
+            if msg.type != WSMsgType.TEXT:
+                break
+            try:
+                data = msg.json()
+            except ValueError:
+                break
+            if not isinstance(data, dict):
+                break
+            kind = data.get('type')
+            if kind == 'ping':
+                await ws.send_json(dict(type='pong', time=now()))
+            elif room is None and kind in ('create', 'join'):
+                name = str(data.get('name', '')).strip()
+                code = str(data.get('code', '')).upper()
+                level = data.get('level')
+                if not 1 <= len(name) <= 18:
+                    error = 'Enter a name up to 18 characters long.'
+                elif kind == 'create' and (type(level) is not int or level not in LEVELS):
+                    error = 'Choose a level.'
+                elif kind == 'join' and (code not in rooms or rooms[code].task):
+                    error = 'Check the code. The room may have started or closed.'
+                elif kind == 'join' and any(p['name'].casefold() == name.casefold()
+                                            for p in rooms[code].players.values()):
+                    error = 'That name is taken. Try another.'
+                else:
+                    room = Room(level) if kind == 'create' else rooms[code]
+                    room.players[ws] = dict(name=name, score=0, ms=0)
+                    await room.lobby()
+                    continue
+                await ws.send_json(dict(type='error', reason=error))
+            elif room and kind == 'start' and not room.task and len(room.players) >= 2:
+                if ws is next(iter(room.players)):
+                    room.task = asyncio.create_task(room.play())
+            elif room and kind == 'answer':
+                room.answer(ws, data)
+    finally:
+        if room:
+            await room.leave(ws)
+    return ws
+
+
+async def page(request):
+    path = (ROOT / request.match_info['path']).resolve()
+    if path.is_dir():
+        if not request.path.endswith('/'):
+            raise web.HTTPFound(request.path + '/')
+        path = (path / 'index.html').resolve()
+    if (not path.is_relative_to(ROOT) or any(p.startswith('.') for p in path.relative_to(ROOT).parts)
+            or path.suffix.lower() not in {'.html', '.css', '.js', '.jpg', '.png', '.avif', '.webp', '.jpeg', '.svg'}
+            or not path.is_file()):
+        raise web.HTTPNotFound()
+    return web.FileResponse(path)
+
+
+def app():
+    site = web.Application()
+    site.router.add_get('/zing', socket)
+    site.router.add_get('/{path:.*}', page)
+    return site
+
+
+if __name__ == '__main__':
+    web.run_app(app(), host=os.getenv('HOST', '127.0.0.1'), port=int(os.getenv('PORT', '8080')))

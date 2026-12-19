@@ -1,0 +1,164 @@
+const el = id => document.getElementById(id);
+const form = document.querySelector("form");
+let socket, name, offset, question, selected, frame, finished;
+const now = () => performance.now() + offset;
+const send = data => socket.send(JSON.stringify(data));
+
+function show(id) {
+    cancelAnimationFrame(frame);
+    for (const panel of document.querySelectorAll("section")) panel.hidden = panel.id !== id;
+    el("leave").hidden = id === "setup" || id === "results";
+}
+
+function list(id, rows) {
+    el(id).replaceChildren(...rows.map(text => {
+        const item = document.createElement("li");
+        item.textContent = text;
+        return item;
+    }));
+}
+
+function fail(reason) {
+    show("setup");
+    el("error").textContent = reason;
+    for (const button of form.querySelectorAll("button")) button.disabled = false;
+    if (socket) {
+        socket.onclose = null;
+        socket.close();
+    }
+}
+
+el("code").onkeydown = event => {
+    if (event.key === "Enter") {
+        event.preventDefault();
+        form.requestSubmit(el("join"));
+    }
+};
+
+form.onsubmit = event => {
+    event.preventDefault();
+    name = el("name").value.trim();
+    const type = event.submitter.value;
+    const code = el("code").value.trim().toUpperCase();
+    if (!name) return fail("Enter your name.");
+    if (type === "join" && !/^[A-Z0-9]{6}$/.test(code)) return fail("Enter a six-character room code.");
+    const unavailable = "Zing needs a live connection. Open Fast Math from the Zing server and try again.";
+    if (!location.host) return fail(unavailable);
+    for (const button of form.querySelectorAll("button")) button.disabled = true;
+    el("error").textContent = "Connecting…";
+    socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/zing");
+    socket.onclose = () => { if (!finished) fail(unavailable); };
+
+    // Estimate the server clock from the least delayed of five round trips.
+    let sent, samples = 0, best = Infinity;
+    function ping() {
+        sent = performance.now();
+        send({type: "ping"});
+    }
+    socket.onopen = ping;
+    socket.onmessage = event => {
+        const data = JSON.parse(event.data);
+        if (data.type !== "pong") return receive(data);
+        const elapsed = performance.now() - sent;
+        if (elapsed < best) {
+            best = elapsed;
+            offset = data.time - sent - elapsed / 2;
+        }
+        if (++samples < 5) ping();
+        else send({type, name, code, level: Number(el("level").value)});
+    };
+};
+
+el("start").onclick = () => send({type: "start"});
+
+function receive(data) {
+    switch (data.type) {
+        case "aborted":
+        case "error":
+            return fail(data.reason);
+        case "lobby": {
+            show("lobby");
+            const host = data.names[0] === name;
+            el("room").textContent = data.code;
+            el("players").textContent = "Level " + data.level + " · Players (" + data.names.length + ")";
+            list("roster", data.names.map((n, i) => n + (i ? "" : " · Host") + (n === name ? " (you)" : "")));
+            el("start").hidden = !host;
+            el("start").disabled = data.names.length < 2;
+            el("waiting").textContent = !host ? "Waiting for the host to start…" :
+                data.names.length < 2 ? "Waiting for another player…" : "Start when everyone is here.";
+            break;
+        }
+        case "question":
+            show("game");
+            question = {...data, numbers: []};
+            selected = null;
+            el("progress").textContent = "Question " + data.index + " / 7";
+            el("locked").textContent = "";
+            el("answers").replaceChildren();
+            render();
+            break;
+        case "number":
+            question.numbers[data.position] = data.value;
+            break;
+        case "choices":
+            data.values.forEach((value, index) => {
+                const button = document.createElement("button");
+                button.textContent = value;
+                button.onclick = () => {
+                    if (selected !== null || now() >= question.deadline) return;
+                    selected = index;
+                    send({type: "answer", index: question.index, choice: index});
+                    button.classList.add("selected");
+                    for (const other of el("answers").children) other.disabled = true;
+                    el("locked").textContent = "Answer locked. Waiting for the other players…";
+                };
+                el("answers").append(button);
+            });
+            break;
+        case "review":
+        case "finish": {
+            show("results");
+            finished = data.type === "finish";
+            const first = data.standings[0];
+            const winners = data.standings.filter(p => p.score === first.score && p.ms === first.ms);
+            const title = winners.length > 1 ? "It’s a tie!" : first.name + " wins!";
+            el("outcome").textContent = finished ? title :
+                selected === null ? "Time’s up!" : selected === data.correct ? "Correct!" : "Incorrect";
+            el("summary").textContent = finished ? "Final standings · 7 questions" : "The sum was " + data.total;
+            list("scores", data.standings.map(p =>
+                p.name + (p.name === name ? " (you)" : "") + " · " + p.score + " correct · " + (p.ms / 1000).toFixed(3) + "s"));
+            document.querySelector(".button").hidden = !finished;
+            if (finished) socket.close();
+            break;
+        }
+    }
+}
+
+// Derive every frame from the shared timeline so delayed callbacks never shift later numbers.
+function render() {
+    const {start, deadline, display, gap, count, numbers} = question;
+    const elapsed = now() - start;
+    const remaining = Math.min(deadline - start, Math.max(0, deadline - start - elapsed));
+    const position = Math.floor(elapsed / (display + gap));
+    const choosing = elapsed >= count * (display + gap) - gap && remaining > 0;
+    el("clock").textContent = Math.ceil(remaining / 1000) + "s";
+    el("bar").style.width = 100 * remaining / (deadline - start) + "%";
+    el("answers").hidden = !choosing;
+    el("number").hidden = choosing;
+    let prompt, value = "";
+    if (!remaining) {
+        prompt = "Time’s up!";
+        el("locked").textContent = "";
+    } else if (elapsed < 0) {
+        prompt = "Get ready to add";
+        value = Math.ceil(-elapsed / 1000);
+    } else if (choosing) {
+        prompt = "What’s the sum?";
+    } else {
+        prompt = "Number " + (position + 1) + " of " + count;
+        if (elapsed % (display + gap) < display) value = numbers[position] ?? "";
+    }
+    if (el("prompt").textContent !== prompt) el("prompt").textContent = prompt;
+    if (el("number").textContent !== String(value)) el("number").textContent = value;
+    if (remaining) frame = requestAnimationFrame(render);
+}
