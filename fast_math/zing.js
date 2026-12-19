@@ -159,13 +159,14 @@ function render() {
     el("bar").style.width = 100 * remaining / (deadline - start) + "%";
     el("answers").hidden = !choosing;
     el("number").hidden = choosing;
+    el("number").classList.toggle("countdown", elapsed < 0);
     let prompt, value = "";
     if (!remaining) {
         prompt = "Time’s up!";
         el("locked").textContent = "";
     } else if (elapsed < 0) {
-        prompt = "Get ready to add";
-        value = Math.ceil(-elapsed / 1000);
+        prompt = "Add the numbers that follow";
+        value = elapsed < -2000 ? "Ready" : elapsed < -1000 ? "Set" : "Go!";
     } else if (choosing) {
         prompt = "What’s the sum?";
     } else {

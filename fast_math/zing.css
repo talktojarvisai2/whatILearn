@@ -62,6 +62,11 @@ li { padding: 12px; margin: 6px 0; background: #f3f1ff; border-radius: 10px; }
 .track { height: 8px; border-radius: 8px; overflow: hidden; background: #edeaf9; margin: 12px 0 32px; }
 #bar { height: 100%; background: #5431bb; }
 #number { font-size: 6rem; font-weight: bold; min-height: 1.5em; }
+#number.countdown {
+    color: #5431bb;
+    font-size: clamp(2.5rem, 12vw, 4rem);
+    line-height: 9rem;
+}
 #answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 #answers button { font-size: 2rem; background: #ba2453; }
 #answers button:nth-child(2) { background: #235ec2; }
