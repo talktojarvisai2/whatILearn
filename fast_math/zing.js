@@ -48,8 +48,9 @@ form.onsubmit = event => {
     }
     if (!configured && !location.host) return fail("Open Zing from the game server to play online.");
     const unavailable = "Couldn’t connect to the game server. It may be starting up. Try again in a minute.";
-    const protocol = location.protocol === "https:" ? "wss://" : "ws://";
-    const endpoint = configured || protocol + location.host + "/zing";
+    const endpoint = location.protocol === "http:" && location.host
+        ? "ws://" + location.host + "/zing"
+        : configured || "wss://" + location.host + "/zing";
     if (configured && !configured.startsWith("wss://")) {
         return fail("The multiplayer server address must start with wss://.");
     }
