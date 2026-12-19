@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: fast-math-zing
+    runtime: python
+    plan: free
+    buildCommand: pip install -r fast_math/requirements.txt
+    startCommand: python fast_math/server.py
+    healthCheckPath: /health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: ZING_API_ONLY
+        value: "1"

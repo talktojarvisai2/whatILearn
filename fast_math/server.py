@@ -181,10 +181,16 @@ async def page(request):
     return web.FileResponse(path)
 
 
+async def health(request):
+    return web.json_response({"status": "ok"})
+
+
 def app():
     site = web.Application()
     site.router.add_get('/zing', socket)
-    site.router.add_get('/{path:.*}', page)
+    site.router.add_get('/health', health)
+    if os.getenv('ZING_API_ONLY') != '1':
+        site.router.add_get('/{path:.*}', page)
     return site
 
 

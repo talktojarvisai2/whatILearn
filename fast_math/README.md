@@ -21,3 +21,14 @@ Browsers estimate server time using five round trips and schedule reveals agains
 Solo play still works on static hosting. For remote multiplayer, run one server process behind HTTPS with WebSocket forwarding for `/zing`. Rooms live in memory and disappear on restart. A static file server alone cannot host rooms.
 
 Run tests from this directory with `.venv/bin/python -m unittest -v`.
+
+## GitHub Pages with Render
+
+GitHub Pages serves the frontend. The Python server needs a separate host that supports secure WebSockets.
+
+1. Push the project including the root `render.yaml` to GitHub. In the [Render dashboard](https://dashboard.render.com/), choose **New → Blueprint**, connect the repository and deploy the free web service. The blueprint exposes only the multiplayer and health endpoints.
+2. Copy the actual service URL from Render. Visit its `/health` path and check for `{"status": "ok"}`.
+3. In `fast_math/zing.html`, set the existing meta tag using your actual hostname, for example `<meta name="zing-server" content="wss://YOUR-SERVICE.onrender.com/zing">`. This is a public address. Keep credentials out of it.
+4. Push the change to the Pages publishing branch. Open Zing on GitHub Pages in two tabs, create a room and join from the second tab.
+
+A free service can take about a minute to wake up after inactivity. Retry if the first connection fails. Keep one instance running because rooms are in memory. An empty meta tag uses the local server when developing outside GitHub Pages.
