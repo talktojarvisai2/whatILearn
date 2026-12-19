@@ -270,3 +270,25 @@ body {
         font-size: 1rem;
     }
 }
+
+.zing-link {
+    box-sizing: border-box;
+    background: #5431bb;
+    color: white;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.game-container .zing-link {
+    margin-top: 16px;
+    padding: 12px 20px;
+    border-radius: 12px;
+}
+
+.game-container:has(.start-btn.hidden):has(.again-btn.hidden) .zing-link {
+    display: none;
+}
+
+.zing-link:hover {
+    background: #43259b;
+}
