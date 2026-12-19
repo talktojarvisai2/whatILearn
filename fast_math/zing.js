@@ -4,6 +4,57 @@ let socket, name, offset, question, selected, frame, finished;
 const now = () => performance.now() + offset;
 const send = data => socket.send(JSON.stringify(data));
 
+const invitedRoom = new URLSearchParams(location.search).get("room");
+if (/^[a-z0-9]{6}$/i.test(invitedRoom || "")) {
+    el("code").value = invitedRoom.toUpperCase();
+    el("title").textContent = "Join a Zing game";
+    el("create-options").hidden = el("divider").hidden = true;
+    el("new-game").hidden = false;
+    el("name").focus();
+}
+
+function showInvite(code) {
+    const link = new URL(location.pathname, location.origin);
+    link.searchParams.set("room", code);
+    if (el("invite-url").value === link.href) return;
+    el("invite-url").value = link.href;
+    el("invite-url").hidden = true;
+    el("invite-status").textContent = "";
+    el("share").hidden = !navigator.share;
+    el("scan").hidden = true;
+    if (typeof qrcode === "function") {
+        const qr = qrcode(0, "M");
+        qr.addData(link.href);
+        qr.make();
+        el("qr").src = qr.createDataURL(6);
+        el("scan").hidden = false;
+    }
+}
+
+el("copy").onclick = async () => {
+    const field = el("invite-url");
+    try {
+        await navigator.clipboard.writeText(field.value);
+        el("invite-status").textContent = "Link copied!";
+    } catch {
+        field.hidden = false;
+        field.select();
+        el("invite-status").textContent = "Copy the selected link to share it.";
+    }
+};
+
+el("share").onclick = async () => {
+    try {
+        await navigator.share({
+            title: "Fast Math · Zing",
+            text: "Join my Zing game with code " + el("room").textContent,
+            url: el("invite-url").value
+        });
+    } catch (error) {
+        if (error.name !== "AbortError") el("invite-status").textContent = "Try Copy link instead.";
+    }
+};
+
 function show(id) {
     cancelAnimationFrame(frame);
     for (const panel of document.querySelectorAll("section")) panel.hidden = panel.id !== id;
@@ -28,8 +79,9 @@ function fail(reason) {
     }
 }
 
-el("code").onkeydown = event => {
-    if (event.key === "Enter") {
+form.onkeydown = event => {
+    if (event.key === "Enter" && (event.target === el("code") ||
+        (event.target === el("name") && el("code").value.trim()))) {
         event.preventDefault();
         form.requestSubmit(el("join"));
     }
@@ -94,6 +146,8 @@ function receive(data) {
             show("lobby");
             const host = data.names[0] === name;
             el("room").textContent = data.code;
+            el("invite").hidden = !host;
+            if (host) showInvite(data.code);
             el("players").textContent = "Level " + data.level + " · Players (" + data.names.length + ")";
             list("roster", data.names.map((n, i) => n + (i ? "" : " · Host") + (n === name ? " (you)" : "")));
             el("start").hidden = !host;

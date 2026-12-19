@@ -73,3 +73,15 @@ li { padding: 12px; margin: 6px 0; background: #f3f1ff; border-radius: 10px; }
 #answers button:nth-child(3) { background: #a34d00; }
 #answers button:nth-child(4) { background: #00796e; }
 #answers .selected { outline: 3px solid #211946; outline-offset: 2px; opacity: 1; }
+
+#new-game { display: inline-block; margin-top: 18px; }
+#lobby > p:first-child { margin: 0; }
+#scan { margin: 0 0 14px; color: #625e78; }
+#qr { display: block; width: min(200px, 100%); margin: auto; image-rendering: pixelated; }
+#invite { max-width: 360px; margin: auto; }
+#invite button { padding: 10px 4px; }
+#copy { color: #5431bb; background: #f3f1ff; }
+#invite-url { margin: 8px 0; }
+#invite-status { color: #00796e; }
+#players { font-size: 1.2rem; margin-bottom: 8px; }
+#roster { margin-top: 0; }
