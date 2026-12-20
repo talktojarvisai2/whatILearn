@@ -58,7 +58,35 @@ button:disabled { cursor: default; opacity: .55; }
 #error { color: #aa2445; }
 ol, ul { padding: 0; list-style: none; }
 li { padding: 12px; margin: 6px 0; background: #f3f1ff; border-radius: 10px; }
-#scores li:first-child { background: #fff1b9; }
+#scores li { background: #f7f6fc; text-align: left; }
+#scores .leader { background: #fff7dc; box-shadow: inset 0 0 0 2px #ffd15b; }
+.score-heading, .score-line { display: flex; align-items: center; gap: 8px; }
+.score-heading { flex-wrap: wrap; }
+.badge {
+    border-radius: 16px;
+    padding: 2px 8px;
+    background: #ffdf78;
+    color: #623600;
+    font-size: .8rem;
+    font-weight: 700;
+}
+.time { margin-left: auto; font-size: .85rem; color: #625e78; font-variant-numeric: tabular-nums; }
+.score-line { margin-top: 7px; font-size: .9rem; }
+.score-track {
+    position: relative;
+    flex: 1;
+    height: 16px;
+    overflow: hidden;
+    border-radius: 5px;
+    background: #e3e1ef;
+}
+.score-track::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to right, transparent calc(100% - 2px), white 0) 0 0 / calc(100% / 7) 100%;
+}
+.score-fill { height: 100%; }
 .track { height: 8px; border-radius: 8px; overflow: hidden; background: #edeaf9; margin: 12px 0 32px; }
 #bar { height: 100%; background: #5431bb; }
 #number { font-size: 6rem; font-weight: bold; min-height: 1.5em; }
@@ -89,3 +117,34 @@ li { padding: 12px; margin: 6px 0; background: #f3f1ff; border-radius: 10px; }
 #roster { margin-top: 0; }
 #decline { display: inline-block; padding: 12px; }
 #accept { background: #168044; }
+
+#again { --ring: #a98aff; --glow: #8a52ff99; }
+#accept { --ring: #56e798; --glow: #19cb738c; }
+#rematch button {
+    background-image: linear-gradient(175deg, #ffffff30, transparent 55%);
+    box-shadow: 0 0 0 3px var(--ring), 0 0 16px 3px var(--glow);
+}
+@media (prefers-reduced-motion: no-preference) {
+    #rematch button { animation: rematch-blink 800ms ease-in-out 3; }
+}
+@keyframes rematch-blink {
+    0%, 100% { box-shadow: 0 0 0 3px var(--ring), 0 0 16px 3px var(--glow); }
+    40%, 55% { box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent; }
+    85% { box-shadow: 0 0 0 5px var(--ring), 0 0 22px 5px var(--glow); }
+}
+
+#rematch-status:has(strong) {
+    margin: 16px 0 4px;
+    padding: 14px 8px;
+    border-radius: 14px;
+    background: #f0ebff;
+    color: #35206e;
+    font-size: clamp(1.2rem, 5.5vw, 1.5rem);
+    font-weight: 700;
+}
+#rematch-status strong {
+    display: block;
+    color: #5431bb;
+    font-size: 1.25em;
+    font-weight: 800;
+}

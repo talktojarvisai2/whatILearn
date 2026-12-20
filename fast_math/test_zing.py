@@ -118,9 +118,10 @@ class ZingTests(unittest.IsolatedAsyncioTestCase):
         room.broadcast = AsyncMock()
         room.players['Ada'].update(score=5, ms=3200)
         room.players['Cy'] = dict(name='Cy', score=3, ms=1200)
+        room.inviter = 'Ben'
         room.ready = {'Ben'}
         await room.rematch()
-        room.broadcast.assert_awaited_once_with('rematch', ready=['Ben'], count=3)
+        room.broadcast.assert_awaited_once_with('rematch', inviter='Ben', ready=['Ben'], count=3)
         self.assertIsNone(room.task)
         room.ready.add('Ada')
         await room.leave('Cy')
@@ -129,5 +130,6 @@ class ZingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([q['rematch'] for q in questions], [True, False])
         self.assertIs(server.rooms[room.code], room)
         self.assertIsNone(room.ready)
+        self.assertIsNone(room.inviter)
         self.assertTrue(room.finished)
         self.assertEqual(room.standings(), [dict(name=n, score=0, ms=0) for n in ('Ada', 'Ben')])

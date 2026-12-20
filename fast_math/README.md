@@ -17,7 +17,7 @@ On a trusted Wi-Fi network, open `http://localhost:8080/fast_math/` on the host 
 
 Invites work while the room is waiting for players. The QR code is generated locally using the bundled qrcode-generator library. For local play across devices, the host must open the game using the LAN address because a link containing localhost only works on the same device.
 
-Each of seven questions starts with a countdown. The 35 seconds include the number sequence. Pick one of four sums. Everyone sees the result once all players answer or time expires. Correct answers count first, then the lowest cumulative response time for correct answers. Equal scores and times share the win.
+Each of seven questions starts with a countdown. The 12 seconds include the number sequence. Pick one of four answers. Everyone sees the result once all players answer or time expires. Correct answers count first, then the lowest cumulative response time for correct answers. Equal scores and times share the win.
 
 Browsers estimate server time using five round trips and schedule reveals against the same timestamps. The server sends each item 800 ms ahead, rejects early, repeated and late answers, and measures time from the scheduled choice reveal to server receipt. Network delays, background tabs and screen refresh rates can affect timing. These are casual games. A modified client can inspect upcoming items before display.
 
@@ -35,3 +35,7 @@ GitHub Pages serves the frontend. The Python server needs a separate host that s
 4. Push the change to the Pages publishing branch. Open Zing on GitHub Pages in two tabs, create a room and join from the second tab.
 
 A free service can take about a minute to wake up after inactivity. Retry if the first connection fails. Keep one instance running because rooms are in memory. An empty meta tag uses the local server when developing outside GitHub Pages.
+
+## Preview Zing screens
+
+Open `fast_math/zing-preview.html` in a browser, or add `?preview=Setup` to the Zing URL. Choose a screen from the Preview menu. The game is paused with sample data and the controls are inactive. Save edits and refresh to see the same screen again. Select Exit to return to normal play.

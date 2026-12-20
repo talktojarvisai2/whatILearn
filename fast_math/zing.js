@@ -12,7 +12,8 @@ levelSelect.addEventListener("change", describeLevel);
 describeLevel();
 
 function showInvite(code) {
-    const link = new URL(location.pathname, location.origin);
+    const link = new URL(location.href);
+    link.search = link.hash = "";
     link.searchParams.set("room", code);
     if (el("invite-url").value === link.href) return;
     el("invite-url").value = link.href;
@@ -64,6 +65,28 @@ function list(id, rows) {
         const item = document.createElement("li");
         item.textContent = text;
         return item;
+    }));
+}
+
+// Keep each player's color as the rankings change.
+const colors = ["#7944ed", "#079c91", "#ee5276", "#2774e8", "#ed8510", "#ae3aac"];
+const playerColors = new Map();
+
+function showScores(standings, winners) {
+    el("scores").replaceChildren(...standings.map((player, index) => {
+        const row = el("score-row").content.firstElementChild.cloneNode(true);
+        const leader = index < winners.length;
+        row.classList.toggle("leader", leader);
+        row.querySelector(".player").textContent = player.name + (player.name === name ? " (you)" : "");
+        const badge = row.querySelector(".badge");
+        badge.hidden = !leader;
+        badge.textContent = winners.length > 1 ? "🏆 Tied" : finished ? "🏆 Winner" : "🏆 Leading";
+        row.querySelector(".time").textContent = (player.ms / 1000).toFixed(3) + "s";
+        const fill = row.querySelector(".score-fill");
+        fill.style.width = (100 * player.score / 7) + "%";
+        fill.style.backgroundColor = playerColors.get(player.name) || colors[index % colors.length];
+        row.querySelector(".points").textContent = player.score + " correct";
+        return row;
     }));
 }
 
@@ -159,6 +182,8 @@ function receive(data) {
         case "lobby": {
             show("lobby");
             const host = data.names[0] === name;
+            playerColors.clear();
+            data.names.forEach((player, i) => playerColors.set(player, colors[i % colors.length]));
             el("room").textContent = data.code;
             el("invite").hidden = !host;
             if (host) showInvite(data.code);
@@ -213,8 +238,7 @@ function receive(data) {
                 selected === null ? "Time’s up!" : selected === data.correct ? "Correct!" : "Incorrect";
             el("summary").textContent = finished ? "Final standings · 7 questions" :
                 question.multiply ? question.factors.join(" × ") + " = " + data.total : "The sum was " + data.total;
-            list("scores", data.standings.map(p =>
-                p.name + (p.name === name ? " (you)" : "") + " · " + p.score + " correct · " + (p.ms / 1000).toFixed(3) + "s"));
+            showScores(data.standings, winners);
             el("rematch").hidden = !finished;
             if (finished) {
                 el("again").hidden = false;
@@ -229,8 +253,17 @@ function receive(data) {
             const ready = data.ready.includes(name);
             el("again").hidden = true;
             el("accept").hidden = ready;
-            el("rematch-status").textContent = (ready ? "Waiting for others…" : "Play another match?") +
-                " " + data.ready.length + " of " + data.count + " ready.";
+            el("accept").textContent = data.inviter && data.inviter !== name
+                ? data.inviter + " wants a rematch - Lets go" : "Lets go";
+            const status = el("rematch-status");
+            const count = data.ready.length + " of " + data.count + " ready.";
+            if (ready) {
+                const progress = document.createElement("strong");
+                progress.textContent = count;
+                status.replaceChildren("Waiting for others… ", progress);
+            } else {
+                status.textContent = "Play another match? " + count;
+            }
             break;
         }
     }
@@ -255,7 +288,7 @@ function render() {
         el("locked").textContent = "";
     } else if (elapsed < 0) {
         if (question.rematch) {
-            prompt = "Re Match begins in";
+            prompt = "rematch begins in";
             value = Math.ceil(-elapsed / 1000);
         } else {
             prompt = multiply ? "Multiply the numbers" : "Add the numbers that follow";
@@ -274,8 +307,14 @@ function render() {
 
 
 // Join only after all form and socket handlers are ready.
-const invitedRoom = new URLSearchParams(location.search).get("room");
-if (/^[a-z0-9]{6}$/i.test(invitedRoom || "")) {
+const params = new URLSearchParams(location.search);
+const invitedRoom = params.get("room");
+if (params.has("preview")) {
+    form.onsubmit = event => event.preventDefault();
+    const script = document.createElement("script");
+    script.src = "zing-preview.js";
+    document.body.append(script);
+} else if (/^[a-z0-9]{6}$/i.test(invitedRoom || "")) {
     el("code").value = invitedRoom.toUpperCase();
     el("name").value = "Guest " + (10000 + Math.floor(Math.random() * 90000));
     el("title").textContent = "Joining room " + el("code").value;

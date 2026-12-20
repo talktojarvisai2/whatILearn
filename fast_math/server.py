@@ -15,7 +15,7 @@ LEVELS = ADDITION.keys() | TABLES.keys()
 QUESTIONS = 7
 COUNTDOWN = 2000
 REMATCH_COUNTDOWN = 3000
-DISPLAY, GAP, LEAD, LIMIT, REVIEW = 1700, 400, 800, 35000, 3000
+DISPLAY, GAP, LEAD, LIMIT, REVIEW = 1700, 400, 800, 12000, 3000
 rooms = {}
 
 
@@ -55,6 +55,7 @@ class Room:
         self.task = None
         self.finished = False
         self.ready = None
+        self.inviter = None
         self.index = 0
         self.answers = {}
         self.done = asyncio.Event()
@@ -89,6 +90,7 @@ class Room:
         rematch = self.finished
         self.finished = False
         self.ready = None
+        self.inviter = None
         for player in self.players.values():
             player.update(score=0, ms=0)
         self.task = asyncio.create_task(self.play(rematch))
@@ -102,7 +104,8 @@ class Room:
             self.start()
         else:
             names = [p['name'] for ws, p in self.players.items() if ws in self.ready]
-            await self.broadcast('rematch', ready=names, count=len(self.players))
+            inviter = self.players[self.inviter]['name'] if self.inviter is not None else None
+            await self.broadcast('rematch', inviter=inviter, ready=names, count=len(self.players))
 
     async def play(self, rematch=False):
         for index in range(1, QUESTIONS + 1):
@@ -147,6 +150,8 @@ class Room:
         if self.finished:
             if self.ready is not None:
                 self.ready.discard(ws)
+                if self.inviter is ws:
+                    self.inviter = None
             await self.rematch()
             return
         if self.task:
@@ -197,6 +202,7 @@ async def socket(request):
                 if ws is next(iter(room.players)):
                     room.start()
             elif room and room.finished and kind == 'invite' and room.ready is None:
+                room.inviter = ws
                 room.ready = set()
                 await room.rematch()
             elif room and room.finished and kind == 'ready' and room.ready is not None:

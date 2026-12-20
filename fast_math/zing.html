@@ -13,7 +13,7 @@
     <header><a href="../index.html">‹ Home</a><strong>⚡ Zing</strong><a id="leave" href="zing.html" hidden>Leave</a></header>
     <section id="setup">
         <h1 id="title">Race to the answer</h1>
-        <p>2+ players · 7 questions · 35 seconds each</p>
+        <p>2+ players · 7 questions · 12 seconds each</p>
         <form>
             <label>Your name<input id="name" maxlength="18" required placeholder="Nickname" autocomplete="off"></label>
             <div id="create-options">
@@ -70,7 +70,20 @@
     <section id="results" hidden>
         <h1 id="outcome"></h1>
         <p id="summary"></p>
-        <ol id="scores"></ol>
+        <ol id="scores" aria-label="Leaderboard"></ol>
+        <template id="score-row">
+            <li>
+                <div class="score-heading">
+                    <strong class="player"></strong>
+                    <span class="badge"></span>
+                    <span class="time"></span>
+                </div>
+                <div class="score-line">
+                    <div class="score-track" aria-hidden="true"><div class="score-fill"></div></div>
+                    <b class="points"></b>
+                </div>
+            </li>
+        </template>
         <div id="rematch" hidden>
             <p id="rematch-status" role="status"></p>
             <button id="again">Lets do this again</button>
