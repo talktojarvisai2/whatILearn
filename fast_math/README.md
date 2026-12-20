@@ -13,6 +13,7 @@ On a trusted Wi-Fi network, open `http://localhost:8080/fast_math/` on the host 
 1. Open Zing multiplayer, enter a nickname, choose a level and create a game.
 2. Use **Copy link** or **Share invite** where supported, or let friends scan the QR code. Opening the link automatically joins the lobby with a generated guest name. To choose a nickname, open Zing without the invite and enter the six-character code manually.
 3. The host starts when everyone has joined. Keep the game in the foreground. Leaving during play ends the round for everyone.
+4. After the match, anyone can choose **Lets do this again**. Everyone, including the requester, chooses **Lets go** to accept or **See you later** to leave. Once everyone remaining accepts (at least two players), a fresh match starts at the same level with the same room code.
 
 Invites work while the room is waiting for players. The QR code is generated locally using the bundled qrcode-generator library. For local play across devices, the host must open the game using the LAN address because a link containing localhost only works on the same device.
 

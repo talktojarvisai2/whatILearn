@@ -113,7 +113,10 @@ form.onsubmit = event => {
     } catch {
         return fail("Invalid multiplayer server address. Check the zing-server setting.");
     }
-    socket.onclose = () => { if (!finished) fail(unavailable); };
+    socket.onclose = () => {
+        if (finished) endRematch("Connection lost. This room has closed.");
+        else fail(unavailable);
+    };
 
     // Estimate the server clock from the least delayed of five round trips.
     let sent, samples = 0, best = Infinity;
@@ -136,6 +139,17 @@ form.onsubmit = event => {
 };
 
 el("start").onclick = () => send({type: "start"});
+
+el("again").onclick = () => send({type: "invite"});
+el("accept").onclick = () => send({type: "ready"});
+
+function endRematch(message) {
+    el("again").hidden = el("accept").hidden = true;
+    el("rematch-status").textContent = message;
+    el("decline").textContent = "New game";
+    socket.onclose = null;
+    socket.close();
+}
 
 function receive(data) {
     switch (data.type) {
@@ -160,6 +174,7 @@ function receive(data) {
             break;
         }
         case "question":
+            finished = false;
             show("game");
             question = {...data, numbers: []};
             selected = null;
@@ -198,8 +213,22 @@ function receive(data) {
             el("summary").textContent = finished ? "Final standings · 7 questions" : "The sum was " + data.total;
             list("scores", data.standings.map(p =>
                 p.name + (p.name === name ? " (you)" : "") + " · " + p.score + " correct · " + (p.ms / 1000).toFixed(3) + "s"));
-            document.querySelector(".button").hidden = !finished;
-            if (finished) socket.close();
+            el("rematch").hidden = !finished;
+            if (finished) {
+                el("again").hidden = false;
+                el("accept").hidden = true;
+                el("rematch-status").textContent = "";
+            }
+            break;
+        }
+        case "alone":
+            return endRematch("Everyone else has left.");
+        case "rematch": {
+            const ready = data.ready.includes(name);
+            el("again").hidden = true;
+            el("accept").hidden = ready;
+            el("rematch-status").textContent = (ready ? "Waiting for others…" : "Play another match?") +
+                " " + data.ready.length + " of " + data.count + " ready.";
             break;
         }
     }

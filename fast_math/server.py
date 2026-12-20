@@ -44,6 +44,8 @@ class Room:
         self.level = level
         self.players = {}
         self.task = None
+        self.finished = False
+        self.ready = None
         self.index = 0
         self.answers = {}
         self.done = asyncio.Event()
@@ -74,45 +76,66 @@ class Room:
     def standings(self):
         return sorted(self.players.values(), key=lambda p: (-p['score'], p['ms']))
 
+    def start(self):
+        self.finished = False
+        self.ready = None
+        for player in self.players.values():
+            player.update(score=0, ms=0)
+        self.task = asyncio.create_task(self.play())
+
+    async def rematch(self):
+        if len(self.players) < 2:
+            await self.broadcast('alone')
+        elif self.ready is None:
+            return
+        elif self.ready == self.players.keys():
+            self.start()
+        else:
+            names = [p['name'] for ws, p in self.players.items() if ws in self.ready]
+            await self.broadcast('rematch', ready=names, count=len(self.players))
+
     async def play(self):
-        try:
-            for index in range(1, QUESTIONS + 1):
-                numbers, choices = question(self.level)
-                self.index = index
-                self.answers.clear()
-                self.done.clear()
-                start = now() + COUNTDOWN
-                self.opens = start + len(numbers) * (DISPLAY + GAP) - GAP
-                self.deadline = start + LIMIT
-                await self.broadcast('question', index=index, start=start, deadline=self.deadline,
-                                     count=len(numbers), display=DISPLAY, gap=GAP)
-                # Send only the upcoming item, with enough lead time to schedule a common reveal.
-                for i, value in enumerate(numbers):
-                    await until(start + i * (DISPLAY + GAP) - LEAD)
-                    await self.broadcast('number', position=i, value=value)
-                await until(self.opens - LEAD)
-                await self.broadcast('choices', values=choices)
-                try:
-                    await asyncio.wait_for(self.done.wait(), max(0, self.deadline - now()) / 1000)
-                except asyncio.TimeoutError:
-                    pass
-                self.deadline = 0
-                correct = choices.index(sum(numbers))
-                for ws, (choice, elapsed) in self.answers.items():
-                    if choice == correct:
-                        self.players[ws]['score'] += 1
-                        self.players[ws]['ms'] += elapsed
-                standings = self.standings()
-                await self.broadcast('review', total=sum(numbers), correct=correct, standings=standings)
-                await asyncio.sleep(REVIEW / 1000)
-            await self.broadcast('finish', standings=standings)
-        finally:
-            rooms.pop(self.code, None)
+        for index in range(1, QUESTIONS + 1):
+            numbers, choices = question(self.level)
+            self.index = index
+            self.answers.clear()
+            self.done.clear()
+            start = now() + COUNTDOWN
+            self.opens = start + len(numbers) * (DISPLAY + GAP) - GAP
+            self.deadline = start + LIMIT
+            await self.broadcast('question', index=index, start=start, deadline=self.deadline,
+                                 count=len(numbers), display=DISPLAY, gap=GAP)
+            # Send only the upcoming item, with enough lead time to schedule a common reveal.
+            for i, value in enumerate(numbers):
+                await until(start + i * (DISPLAY + GAP) - LEAD)
+                await self.broadcast('number', position=i, value=value)
+            await until(self.opens - LEAD)
+            await self.broadcast('choices', values=choices)
+            try:
+                await asyncio.wait_for(self.done.wait(), max(0, self.deadline - now()) / 1000)
+            except asyncio.TimeoutError:
+                pass
+            self.deadline = 0
+            correct = choices.index(sum(numbers))
+            for ws, (choice, elapsed) in self.answers.items():
+                if choice == correct:
+                    self.players[ws]['score'] += 1
+                    self.players[ws]['ms'] += elapsed
+            standings = self.standings()
+            await self.broadcast('review', total=sum(numbers), correct=correct, standings=standings)
+            await asyncio.sleep(REVIEW / 1000)
+        self.finished = True
+        await self.broadcast('finish', standings=standings)
 
     async def leave(self, ws):
         del self.players[ws]
-        if not self.players and rooms.get(self.code) is self:
-            rooms.pop(self.code)
+        if not self.players:
+            rooms.pop(self.code, None)
+        if self.finished:
+            if self.ready is not None:
+                self.ready.discard(ws)
+            await self.rematch()
+            return
         if self.task:
             if not self.task.done():
                 self.task.cancel()
@@ -159,7 +182,13 @@ async def socket(request):
                 await ws.send_json(dict(type='error', reason=error))
             elif room and kind == 'start' and not room.task and len(room.players) >= 2:
                 if ws is next(iter(room.players)):
-                    room.task = asyncio.create_task(room.play())
+                    room.start()
+            elif room and room.finished and kind == 'invite' and room.ready is None:
+                room.ready = set()
+                await room.rematch()
+            elif room and room.finished and kind == 'ready' and room.ready is not None:
+                room.ready.add(ws)
+                await room.rematch()
             elif room and kind == 'answer':
                 room.answer(ws, data)
     finally:

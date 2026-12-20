@@ -31,7 +31,7 @@ p, footer, .divider { color: #625e78; }
 p { margin: 10px 0 20px; }
 footer { margin-top: 24px; font-size: .9rem; }
 label { display: block; text-align: left; font-weight: bold; }
-input, select, button, .button {
+input, select, button {
     display: block;
     font: inherit;
     font-weight: 600;
@@ -45,8 +45,8 @@ input, select, button, .button {
 }
 input { padding-left: 14px; }
 #name { margin: 6px 0 14px; }
-button, .button { cursor: pointer; color: white; background: #5431bb; border-color: transparent; }
-button:enabled:hover, .button:hover { filter: brightness(1.13); }
+button { cursor: pointer; color: white; background: #5431bb; border-color: transparent; }
+button:enabled:hover { filter: brightness(1.13); }
 button:disabled { cursor: default; opacity: .55; }
 .row, .divider { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .row > input:first-child { width: 75%; }
@@ -87,3 +87,4 @@ li { padding: 12px; margin: 6px 0; background: #f3f1ff; border-radius: 10px; }
 #level-description { text-align: left; }
 #room-level, #players { font-size: 1.2rem; margin-bottom: 6px; }
 #roster { margin-top: 0; }
+#decline { display: inline-block; padding: 12px; }

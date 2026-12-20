@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import server
 
@@ -70,4 +70,28 @@ class ZingTests(unittest.IsolatedAsyncioTestCase):
         room.broadcast = broadcast
         await room.play()
         self.assertEqual(events, (['question'] + ['number'] * 3 + ['choices', 'review']) * 7 + ['finish'])
+        self.assertTrue(room.finished)
+        self.assertIs(server.rooms[room.code], room)
+        await room.leave('Ben')
+        self.assertEqual(events[-1], 'alone')
+        await room.leave('Ada')
         self.assertNotIn(room.code, server.rooms)
+
+    @patch.multiple(server, QUESTIONS=1, COUNTDOWN=0, DISPLAY=0, GAP=0, LEAD=0, LIMIT=0, REVIEW=0)
+    async def test_rematch(self):
+        room = self.room
+        room.finished = True
+        room.broadcast = AsyncMock()
+        room.players['Ada'].update(score=5, ms=3200)
+        room.players['Cy'] = dict(name='Cy', score=3, ms=1200)
+        room.ready = {'Ben'}
+        await room.rematch()
+        room.broadcast.assert_awaited_once_with('rematch', ready=['Ben'], count=3)
+        self.assertIsNone(room.task)
+        room.ready.add('Ada')
+        await room.leave('Cy')
+        await room.task
+        self.assertIs(server.rooms[room.code], room)
+        self.assertIsNone(room.ready)
+        self.assertTrue(room.finished)
+        self.assertEqual(room.standings(), [dict(name=n, score=0, ms=0) for n in ('Ada', 'Ben')])
