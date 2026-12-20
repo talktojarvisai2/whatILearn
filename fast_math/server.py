@@ -9,10 +9,13 @@ import time
 from aiohttp import web, WSMsgType
 
 ROOT = Path(__file__).resolve().parent.parent
-LEVELS = {1: (3, 1, 10), 2: (4, 1, 9), 3: (4, 0, 25), 4: (4, -10, 20)}
+ADDITION = {1: (3, 1, 10), 2: (4, 1, 9), 3: (4, 0, 25), 4: (4, -10, 20)}
+TABLES = {5: (1, 10), 6: (11, 25)}
+LEVELS = ADDITION.keys() | TABLES.keys()
 QUESTIONS = 7
-COUNTDOWN = 3000
-DISPLAY, GAP, LEAD, LIMIT, REVIEW = 2000, 400, 800, 35000, 3000
+COUNTDOWN = 2000
+REMATCH_COUNTDOWN = 3000
+DISPLAY, GAP, LEAD, LIMIT, REVIEW = 1700, 400, 800, 35000, 3000
 rooms = {}
 
 
@@ -26,17 +29,23 @@ async def until(when):
 
 
 def question(level):
-    count, low, high = LEVELS[level]
-    while True:
-        numbers = [random.randint(low, high) for _ in range(count)]
-        total = sum(numbers)
-        if level != 4 or total > 0:
-            break
-    nearby = [x for x in range(max(1 if level == 4 else low * count, total - 6),
-                                min(high * count, total + 6) + 1) if x != total]
+    if level in TABLES:
+        low, high = TABLES[level]
+        numbers = [random.randint(low, high), random.randint(1, 12)]
+        total = numbers[0] * numbers[1]
+        minimum, maximum = low, high * 12
+    else:
+        count, low, high = ADDITION[level]
+        while True:
+            numbers = [random.randint(low, high) for _ in range(count)]
+            total = sum(numbers)
+            if level != 4 or total > 0:
+                break
+        minimum, maximum = 1 if level == 4 else low * count, high * count
+    nearby = [x for x in range(max(minimum, total - 6), min(maximum, total + 6) + 1) if x != total]
     choices = [total, *random.sample(nearby, 3)]
     random.shuffle(choices)
-    return numbers, choices
+    return numbers, choices, total
 
 
 class Room:
@@ -77,11 +86,12 @@ class Room:
         return sorted(self.players.values(), key=lambda p: (-p['score'], p['ms']))
 
     def start(self):
+        rematch = self.finished
         self.finished = False
         self.ready = None
         for player in self.players.values():
             player.update(score=0, ms=0)
-        self.task = asyncio.create_task(self.play())
+        self.task = asyncio.create_task(self.play(rematch))
 
     async def rematch(self):
         if len(self.players) < 2:
@@ -94,35 +104,38 @@ class Room:
             names = [p['name'] for ws, p in self.players.items() if ws in self.ready]
             await self.broadcast('rematch', ready=names, count=len(self.players))
 
-    async def play(self):
+    async def play(self, rematch=False):
         for index in range(1, QUESTIONS + 1):
-            numbers, choices = question(self.level)
+            numbers, choices, total = question(self.level)
+            multiply = self.level in TABLES
             self.index = index
             self.answers.clear()
             self.done.clear()
-            start = now() + COUNTDOWN
-            self.opens = start + len(numbers) * (DISPLAY + GAP) - GAP
+            opening_rematch = rematch and index == 1
+            start = now() + (REMATCH_COUNTDOWN if opening_rematch else COUNTDOWN)
+            self.opens = start if multiply else start + len(numbers) * (DISPLAY + GAP) - GAP
             self.deadline = start + LIMIT
             await self.broadcast('question', index=index, start=start, deadline=self.deadline,
-                                 count=len(numbers), display=DISPLAY, gap=GAP)
-            # Send only the upcoming item, with enough lead time to schedule a common reveal.
-            for i, value in enumerate(numbers):
-                await until(start + i * (DISPLAY + GAP) - LEAD)
-                await self.broadcast('number', position=i, value=value)
+                                 count=len(numbers), display=DISPLAY, gap=GAP,
+                                 rematch=opening_rematch, multiply=multiply)
+            if not multiply:
+                for i, value in enumerate(numbers):
+                    await until(start + i * (DISPLAY + GAP) - LEAD)
+                    await self.broadcast('number', position=i, value=value)
             await until(self.opens - LEAD)
-            await self.broadcast('choices', values=choices)
+            await self.broadcast('choices', values=choices, factors=numbers if multiply else None)
             try:
                 await asyncio.wait_for(self.done.wait(), max(0, self.deadline - now()) / 1000)
             except asyncio.TimeoutError:
                 pass
             self.deadline = 0
-            correct = choices.index(sum(numbers))
+            correct = choices.index(total)
             for ws, (choice, elapsed) in self.answers.items():
                 if choice == correct:
                     self.players[ws]['score'] += 1
                     self.players[ws]['ms'] += elapsed
             standings = self.standings()
-            await self.broadcast('review', total=sum(numbers), correct=correct, standings=standings)
+            await self.broadcast('review', total=total, correct=correct, standings=standings)
             await asyncio.sleep(REVIEW / 1000)
         self.finished = True
         await self.broadcast('finish', standings=standings)

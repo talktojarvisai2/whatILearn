@@ -88,3 +88,4 @@ li { padding: 12px; margin: 6px 0; background: #f3f1ff; border-radius: 10px; }
 #room-level, #players { font-size: 1.2rem; margin-bottom: 6px; }
 #roster { margin-top: 0; }
 #decline { display: inline-block; padding: 12px; }
+#accept { background: #168044; }

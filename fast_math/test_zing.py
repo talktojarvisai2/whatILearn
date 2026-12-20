@@ -11,15 +11,49 @@ class ZingTests(unittest.IsolatedAsyncioTestCase):
         self.room.players = {name: dict(name=name, score=0, ms=0) for name in ('Ada', 'Ben')}
 
     def test_questions(self):
-        for level, (count, low, high) in server.LEVELS.items():
+        for level, (count, low, high) in server.ADDITION.items():
             for _ in range(100):
-                numbers, choices = server.question(level)
+                numbers, choices, total = server.question(level)
+                self.assertEqual(total, sum(numbers))
                 self.assertEqual(len(numbers), count)
                 self.assertTrue(all(low <= n <= high for n in numbers))
                 self.assertEqual(len(set(choices)), 4)
                 self.assertIn(sum(numbers), choices)
                 if level == 4:
                     self.assertGreater(sum(numbers), 0)
+
+    def test_table_questions(self):
+        for level, low, high in [(5, 1, 10), (6, 11, 25)]:
+            for _ in range(100):
+                (base, multiplier), choices, total = server.question(level)
+                self.assertTrue(low <= base <= high)
+                self.assertTrue(1 <= multiplier <= 12)
+                self.assertEqual(total, base * multiplier)
+                self.assertEqual(len(choices), 4)
+                self.assertEqual(len(set(choices)), 4)
+                self.assertIn(total, choices)
+
+    @patch.multiple(server, COUNTDOWN=0, LEAD=0, LIMIT=100, REVIEW=0, QUESTIONS=1)
+    async def test_table_round(self):
+        room = self.room
+        room.level = 6
+        events = []
+
+        async def broadcast(kind, **data):
+            events.append(kind)
+            if kind == 'question':
+                self.assertTrue(data['multiply'])
+                self.assertEqual(room.opens, data['start'])
+            if kind == 'choices':
+                base, multiplier = data['factors']
+                correct = data['values'].index(base * multiplier)
+                room.answer('Ada', dict(index=1, choice=correct))
+                room.answer('Ben', dict(index=1, choice=(correct + 1) % 4))
+
+        room.broadcast = broadcast
+        await room.play()
+        self.assertEqual(events, ['question', 'choices', 'review', 'finish'])
+        self.assertEqual([p['score'] for p in room.standings()], [1, 0])
 
     @patch('server.now')
     def test_answer_window(self, clock):
@@ -77,7 +111,7 @@ class ZingTests(unittest.IsolatedAsyncioTestCase):
         await room.leave('Ada')
         self.assertNotIn(room.code, server.rooms)
 
-    @patch.multiple(server, QUESTIONS=1, COUNTDOWN=0, DISPLAY=0, GAP=0, LEAD=0, LIMIT=0, REVIEW=0)
+    @patch.multiple(server, QUESTIONS=2, REMATCH_COUNTDOWN=0, COUNTDOWN=0, DISPLAY=0, GAP=0, LEAD=0, LIMIT=0, REVIEW=0)
     async def test_rematch(self):
         room = self.room
         room.finished = True
@@ -91,6 +125,8 @@ class ZingTests(unittest.IsolatedAsyncioTestCase):
         room.ready.add('Ada')
         await room.leave('Cy')
         await room.task
+        questions = [call.kwargs for call in room.broadcast.await_args_list if call.args == ('question',)]
+        self.assertEqual([q['rematch'] for q in questions], [True, False])
         self.assertIs(server.rooms[room.code], room)
         self.assertIsNone(room.ready)
         self.assertTrue(room.finished)

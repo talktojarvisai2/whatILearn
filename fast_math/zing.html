@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <!-- GitHub Pages uses Render. Local games use the server that serves this page. -->
     <meta name="zing-server" content="wss://fast-math-zing.onrender.com/zing">
-    <title>Zing · Fast Math</title>
+    <title>Zing · What I Learn</title>
     <link rel="stylesheet" href="zing.css">
 </head>
 <body>
 <main>
-    <header><a href="./index.html">‹ Fast Math</a><strong>⚡ Zing</strong><a id="leave" href="zing.html" hidden>Leave</a></header>
+    <header><a href="../index.html">‹ Home</a><strong>⚡ Zing</strong><a id="leave" href="zing.html" hidden>Leave</a></header>
     <section id="setup">
-        <h1 id="title">Race to the sum</h1>
+        <h1 id="title">Race to the answer</h1>
         <p>2+ players · 7 questions · 35 seconds each</p>
         <form>
             <label>Your name<input id="name" maxlength="18" required placeholder="Nickname" autocomplete="off"></label>
@@ -23,6 +23,8 @@
                     <option value="2" data-description="Add 4 numbers from 1 to 9.">Level 2 · Add simple 4</option>
                     <option value="3" data-description="Add 4 numbers from 0 to 25.">Level 3 · Add big 4</option>
                     <option value="4" data-description="Add 4 numbers from −10 to 20. The sum is always positive.">Level 4 · Watch for negatives</option>
+                    <option value="5" data-description="Multiply a number from 1 to 10 by a number from 1 to 12.">Level 5 · Dodge the table</option>
+                    <option value="6" data-description="Multiply a number from 11 to 25 by a number from 1 to 12.">Level 6 · Dodge big tables</option>
                 </select>
                 <p id="level-description" aria-live="polite"></p>
                 <button value="create">Create game</button>

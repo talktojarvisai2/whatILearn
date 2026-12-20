@@ -44,7 +44,7 @@ el("copy").onclick = async () => {
 el("share").onclick = async () => {
     try {
         await navigator.share({
-            title: "Fast Math · Zing",
+            title: "Zing · What I Learn",
             text: "Tap to join my Zing game! Room " + el("room").textContent,
             url: el("invite-url").value
         });
@@ -70,7 +70,7 @@ function list(id, rows) {
 function fail(reason) {
     show("setup");
     form.hidden = false;
-    el("title").textContent = "Race to the sum";
+    el("title").textContent = "Race to the answer";
     el("error").textContent = reason;
     for (const button of form.querySelectorAll("button")) button.disabled = false;
     if (socket) {
@@ -187,6 +187,7 @@ function receive(data) {
             question.numbers[data.position] = data.value;
             break;
         case "choices":
+            question.factors = data.factors;
             data.values.forEach((value, index) => {
                 const button = document.createElement("button");
                 button.textContent = value;
@@ -210,7 +211,8 @@ function receive(data) {
             const title = winners.length > 1 ? "It’s a tie!" : first.name + " wins!";
             el("outcome").textContent = finished ? title :
                 selected === null ? "Time’s up!" : selected === data.correct ? "Correct!" : "Incorrect";
-            el("summary").textContent = finished ? "Final standings · 7 questions" : "The sum was " + data.total;
+            el("summary").textContent = finished ? "Final standings · 7 questions" :
+                question.multiply ? question.factors.join(" × ") + " = " + data.total : "The sum was " + data.total;
             list("scores", data.standings.map(p =>
                 p.name + (p.name === name ? " (you)" : "") + " · " + p.score + " correct · " + (p.ms / 1000).toFixed(3) + "s"));
             el("rematch").hidden = !finished;
@@ -236,11 +238,12 @@ function receive(data) {
 
 // Derive every frame from the shared timeline so delayed callbacks never shift later numbers.
 function render() {
-    const {start, deadline, display, gap, count, numbers} = question;
+    const {start, deadline, display, gap, count, numbers, multiply} = question;
     const elapsed = now() - start;
     const remaining = Math.min(deadline - start, Math.max(0, deadline - start - elapsed));
     const position = Math.floor(elapsed / (display + gap));
-    const choosing = elapsed >= count * (display + gap) - gap && remaining > 0;
+    const answerDelay = multiply ? 0 : count * (display + gap) - gap;
+    const choosing = elapsed >= answerDelay && remaining > 0;
     el("clock").textContent = Math.ceil(remaining / 1000) + "s";
     el("bar").style.width = 100 * remaining / (deadline - start) + "%";
     el("answers").hidden = !choosing;
@@ -251,10 +254,15 @@ function render() {
         prompt = "Time’s up!";
         el("locked").textContent = "";
     } else if (elapsed < 0) {
-        prompt = "Add the numbers that follow";
-        value = elapsed < -2000 ? "Ready" : elapsed < -1000 ? "Set" : "Go!";
+        if (question.rematch) {
+            prompt = "Re Match begins in";
+            value = Math.ceil(-elapsed / 1000);
+        } else {
+            prompt = multiply ? "Multiply the numbers" : "Add the numbers that follow";
+            value = elapsed < -1000 ? "Ready" : "Go!";
+        }
     } else if (choosing) {
-        prompt = "What’s the sum?";
+        prompt = multiply ? (question.factors ? question.factors.join(" × ") + " = ?" : "…") : "What’s the sum?";
     } else {
         prompt = "Number " + (position + 1) + " of " + count;
         if (elapsed % (display + gap) < display) value = numbers[position] ?? "";
